@@ -6,7 +6,7 @@
 
 [中文自举提示词](PROMPT.zh-CN.md) · [English bootstrap prompt](PROMPT.en.md) · [部署设计](docs/安装与部署设计.md)
 
-无需 IAM。客户端使用 Python 3.11+ 和 venv，依赖已随包提供。以下安装方式按需选择。
+无需 IAM。用 Python 3.11+ 和 venv 执行一次部署，安装器会从 GitHub 获取本机适用的 [NATS Server 2.12.4](https://github.com/nats-io/nats-server/releases/tag/v2.12.4) 和 [NATS CLI 0.5.2](https://github.com/nats-io/natscli/releases/tag/v0.5.2)，并安装随包提供的 nats-py 2.17.0。无需手动下载或配置 PATH。重复部署自动复用校验通过的程序。以下安装方式按需选择。
 
 ```sh
 git clone https://github.com/wellcomez/agent-comm.git
@@ -26,7 +26,11 @@ python3 tools/doctor.py --connect
 python3 tools/install.py --status --json
 ```
 
-重开宿主会话后按 SKILL.md 注册个人端点。从新源码执行 --update 更新，原命令加 --uninstall 解除对应范围的部署。项目卸载使用 tools/deploy.py --target 指定原目录。配置和消息记录保留。仅安装客户端时跳过以下服务端步骤。
+重开宿主会话后按 SKILL.md 注册个人端点。从新源码执行 --update 更新，原命令加 --uninstall 解除对应范围的部署。项目卸载使用 tools/deploy.py --target 指定原目录。配置和消息记录保留。安装不会启动服务。若要在本机提供中转服务，可运行 `bash ~/.agent-comm/client/start.sh`。受管安装的数据目录为 `~/.agent-comm/relay`。在源码目录运行以下命令可检查已安装的命令行工具版本：
+
+```sh
+python3 tools/nats_tools.py --cli --version
+```
 
 ## 1　Web 群聊控制台
 
@@ -77,7 +81,7 @@ Web 服务只用 Stream 信息和序号直接读取 AGENT_MSG，查询订阅元�
 
 ## 2　中心主机与独立启动
 
-发行包已包含 Linux x86-64 的 NATS Server 2.12.4 及 nats-py 2.17.0 离线 wheel。需要 Python 3.11+、venv、pip 和 Bash 4.3+。先进入解压后的 agent-comm 目录。在有 sha256sum 的系统可先执行 `sha256sum -c SHA256SUMS`。
+源码方式的 setup.sh 同样自动准备 NATS Server 和 NATS CLI。需要 Python 3.11+、venv、pip 和 Bash 4.3+。先进入解压后的 agent-comm 目录。在有 sha256sum 的系统可先执行 `sha256sum -c SHA256SUMS`。
 
 ```bash
 bash setup.sh
@@ -90,22 +94,15 @@ bash start.sh
 AC_BIND=192.168.1.20 bash start.sh
 ```
 
-若要在 macOS、ARM 或其他平台运行服务端，请使用对应平台的 nats-server，并设置 NATS_BIN 为可执行文件绝对路径。也可分三个终端手动启动，第一条和第二条指令保持运行。以下以单机为例。手动启动时如需 Web，初始化后再运行 .venv/bin/python webserver.py。
+支持的下载目标包括 Linux、macOS、Windows 的 x86-64 和 ARM64。启动脚本需要 Bash，当前实测平台是 Linux x86-64。自定义 NATS_BIN 仍可覆盖默认选择。源码方式的数据保存在原目录，切换到受管方式前请先备份和迁移历史数据。
+
+## 3　配置会话身份
+
+每台机器都用同一个安装流程。使用上层分配的稳定 ID 替换 B。示例在当前终端有效，另需把配置传入宿主调度的进程。
 
 ```bash
-./nats-server -c nats.conf
-python3 fileserver.py --bind 127.0.0.1 --port 8787
-.venv/bin/python comm.py init
-```
-
-## 3　每台客户端
-
-中心机已安装时无需重装。其他客户端复制项目中的 comm.py、SKILL.md、requirements.txt、vendor 以及可选宿主示例。无需启动本地 NATS。使用上层分配的稳定 ID 替换 B。示例在当前终端有效，另需把配置传入宿主调度的进程。
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install --no-index --find-links vendor -r requirements.txt
-source .venv/bin/activate
+cd ~/.agent-comm/client
+source ../venv/bin/activate
 export AC_AGENT=B
 export AC_NATS=nats://127.0.0.1:4222
 export AC_FILES=http://127.0.0.1:8787
@@ -113,7 +110,7 @@ export AC_HOME="$HOME/.agent-comm"
 python comm.py subscribe agent.B.inbox inbox-B
 ```
 
-跨主机时两处 127.0.0.1 都改为中心主机地址。Windows 客户端可用 `.venv\Scripts\python.exe` 调用命令，环境变量使用 PowerShell 的 $env:AC_AGENT 等。此发行版实测环境为 Linux x86-64。ID 与 consumer 名限 1 到 100 个 ASCII 字母、数字、下划线或连字符，避免同名冲突。多个宿主不要共用同一 SQLite 文件。
+跨主机时两处 127.0.0.1 都改为中心主机地址。Windows 可用 `~\.agent-comm\venv\Scripts\python.exe` 调用命令，环境变量使用 PowerShell 的 $env:AC_AGENT 等。此发行版实测环境为 Linux x86-64。ID 与 consumer 名限 1 到 100 个 ASCII 字母、数字、下划线或连字符，避免同名冲突。多个宿主不要共用同一 SQLite 文件。
 
 ## 4　单机模拟两个 Agent
 

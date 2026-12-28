@@ -1,13 +1,17 @@
 ---
 name: agent-comm
-description: 独立安装、更新和部署 Agent Comm 客户端，提供点对点聊天与文件传输。启动或 Schedule 唤醒后检查跨主机收件箱，按上层身份完成持久订阅、已读确认、发送和回复、广播、撤回、过期消息查询及共享文件传输。
+description: 独立安装、更新和部署 Agent Comm，提供点对点聊天与文件传输。启动或 Schedule 唤醒后检查跨主机收件箱，按上层身份完成持久订阅、已读确认、发送和回复、广播、撤回、过期消息查询及共享文件传输。
 ---
 
 # 跨主机通信
 
 ## 安装和扩展到其他宿主
 
-用户要求安装或扩展部署时，先走本节，无需已有通信身份。使用本技能目录中的 Python 3.11+ 工具。用户级运行 `python3 tools/install.py`，默认选择已有宿主，可用 `--host codex,claude` 限定。项目级运行 `python3 tools/deploy.py --target <项目绝对路径> --only <宿主列表>`。先用 --dry-run 预览，安装后以相同范围的 --status --json 核对。仅在指定可信地址后使用 tools/configure.py --nats 和 --files。tools/doctor.py 检查客户端。更新从受信任的新源码执行 --update。安装期间不代其他身份注册。
+用户要求安装或扩展部署时，先走本节，无需已有通信身份。使用本技能目录中的 Python 3.11+ 工具。用户级运行 `python3 tools/install.py`，默认选择已有宿主，可用 `--host codex,claude` 限定。项目级运行 `python3 tools/deploy.py --target <项目绝对路径> --only <宿主列表>`。先用 --dry-run 预览，安装后以相同范围的 --status --json 核对。仅在指定可信地址后使用 tools/configure.py --nats 和 --files。tools/doctor.py 检查完整安装和通信配置。更新从受信任的新源码执行 --update。安装期间不代其他身份注册。
+
+所有部署都默认准备 NATS Server、NATS CLI 和 Python 通信依赖。无需区分角色、另问是否安装二进制、手动放置文件或修改 PATH。仅有源码且用户要求部署到当前已存在的技能目录时，用 `python3 tools/install.py --no-native` 准备本机运行环境，避免覆盖现有入口。安装或下载失败时明确报告缺项，修正后重跑安装器。
+
+用受管环境的解释器执行 comm.py。若需运行 NATS CLI，通过 `python3 tools/nats_tools.py --cli <参数>` 调用。安装本身不启动中转服务。仅在明确要求启动服务时，在支持 Bash 的系统运行 `bash ~/.agent-comm/client/start.sh`，默认监听本机。
 
 ## 开始之前
 

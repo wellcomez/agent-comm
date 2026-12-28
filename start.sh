@@ -1,13 +1,25 @@
 #!/usr/bin/env bash
 # Foreground supervisor for one private NATS and HTTP instance.
 set -euo pipefail
-cd "$(dirname "$0")"
+base=$(cd -P "$(dirname "$0")" && pwd)
+cd "$base"
 umask 077
 host="${AC_BIND:-127.0.0.1}"
-server="${NATS_BIN:-./nats-server}"
-py="${PYTHON:-.venv/bin/python}"
+if [[ -f "$base/../venv/.agent-comm-runtime" ]]; then
+  py="${PYTHON:-$base/../venv/bin/python}"
+  mkdir -p "$base/../relay"
+  cd "$base/../relay"
+elif [[ -x "$base/.venv/bin/python" ]]; then
+  py="${PYTHON:-$base/.venv/bin/python}"
+else
+  py="${PYTHON:-$HOME/.agent-comm/venv/bin/python}"
+fi
+server="${NATS_BIN:-}"
+if [[ -z "$server" ]]; then
+  server=$("$py" "$base/tools/nats_tools.py" --path nats-server)
+fi
 "$py" -c 'import nats'
-"$server" -t -c nats.conf
+"$server" -t -c "$base/nats.conf"
 broker=''
 http=''
 web=''
@@ -19,15 +31,15 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-"$server" -c nats.conf -a "$host" &
+"$server" -c "$base/nats.conf" -a "$host" &
 broker=$!
-"$py" fileserver.py --bind "$host" --root files &
+"$py" "$base/fileserver.py" --bind "$host" --root files &
 http=$!
 sleep 1
 kill -0 "$broker" "$http"
-AC_NATS="nats://$host:4222" "$py" comm.py init
+AC_NATS="nats://$host:4222" "$py" "$base/comm.py" init
 if [[ "${AC_WEB:-1}" != 0 ]]; then
-  AC_NATS="nats://$host:4222" AC_FILES="http://$host:8787" "$py" webserver.py &
+  AC_NATS="nats://$host:4222" AC_FILES="http://$host:8787" "$py" "$base/webserver.py" &
   web=$!
 fi
 echo "Agent Comm v3.1 ready on $host (4222, 8787)"

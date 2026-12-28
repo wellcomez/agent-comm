@@ -1,4 +1,4 @@
-"""Install the standalone Agent Comm client or expose it to a project."""
+"""Install Agent Comm and its NATS tools for local hosts or a project."""
 import argparse
 import hashlib
 import json
@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+import nats_tools
 
 SOURCE = Path(__file__).resolve().parents[1]
 ROOT = Path.home() / ".agent-comm"
@@ -20,7 +22,9 @@ HOSTS = dict(shared=".agents", claude=".claude", codex=".codex", gemini=".gemini
              opencode=".config/opencode", workbuddy=".workbuddy", zcode=".zcode")
 BEGIN = "<!-- agent-comm:begin -->"
 END = "<!-- agent-comm:end -->"
-FILES = ["comm.py", "SKILL.md", "requirements.txt", "AGENT.md.example",
+FILES = ["start.sh", "fileserver.py", "webserver.py", "nats.conf",
+         "web/app.css", "web/app.js", "web/index.html", "tools/nats_tools.py",
+         "tools/nats-sha256.json", "comm.py", "SKILL.md", "requirements.txt", "AGENT.md.example",
          "tools/install.py", "tools/deploy.py", "tools/configure.py", "tools/doctor.py"]
 
 
@@ -76,7 +80,7 @@ def prepare(data, update):
         raise ValueError(f"unmanaged client at {CLIENT}")
     if CLIENT.exists() and digest(CLIENT) != data["digest"]:
         raise ValueError("installed client modified, refusing to replace")
-    if CLIENT.exists() and not update:
+    if CLIENT.exists() and not update and (CLIENT / "tools/nats_tools.py").is_file():
         if not PYTHON.is_file():
             raise ValueError("runtime missing, run --update from a source checkout")
         return
@@ -97,6 +101,8 @@ def prepare(data, update):
         # Use the bundled pure-Python wheel directly. No network or system pip needed.
         wheel, = (stage / "vendor").glob("nats_py-*.whl")
         version = (stage / "requirements.txt").read_text().strip()
+        if nats_tools.checksum(wheel) != "fc7d01f68957462220d6bdce310cad1707eeb5fbd369903d84217b18ea341c0e":
+            raise ValueError("nats-py wheel SHA-256 mismatch")
         if not wheel.name.startswith(version.replace("nats-py==", "nats_py-") + "-"):
             raise ValueError("vendored wheel does not match requirements.txt")
         site = Path(subprocess.check_output(
@@ -191,8 +197,11 @@ def execute(args):
         report["hosts"][key] = state
         if state == "foreign" and not args.status:
             raise ValueError(f"refusing to change unmanaged or edited {path}")
+    if not args.uninstall and (args.status or args.dry_run):
+        report["nats"] = nats_tools.provision()
     if args.status:
-        report["installed"] = bool(data.get("digest")) and digest(CLIENT) == data["digest"]
+        report["installed"] = (bool(data.get("digest")) and digest(CLIENT) == data["digest"]
+                               and all(info["state"] == "ready" for info in report["nats"].values()))
         report["runtime"] = PYTHON.is_file()
         report["configured"] = all(os.getenv(k) or read(CONFIG).get(k) for k in ("AC_NATS", "AC_FILES"))
         report["pointer"] = bool(record.get("pointer") and (target / "AGENTS.md").is_file()
@@ -207,6 +216,7 @@ def execute(args):
     if not args.uninstall and not args.dry_run:
         if project and not args.no_pointer:
             pointer(target, dict(record), False, True)
+        report["nats"] = nats_tools.provision(install=True)
         prepare(data, args.update)
     if project and (record.get("pointer") if args.uninstall else not args.no_pointer):
         pointer(target, record, args.uninstall, args.dry_run)
@@ -241,6 +251,7 @@ def execute(args):
     if args.uninstall:
         del scopes[scope]
         if not scopes and CLIENT.is_dir() and not CLIENT.is_symlink() and data.get("digest") == digest(CLIENT):
+            nats_tools.uninstall()
             shutil.rmtree(CLIENT)
             if not ENV.is_symlink() and (ENV / ".agent-comm-runtime").is_file():
                 shutil.rmtree(ENV)

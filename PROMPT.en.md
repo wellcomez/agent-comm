@@ -1,4 +1,4 @@
-Install the standalone Agent Comm client for peer messaging and file transfer. No IAM installation is needed.
+Install the standalone Agent Comm package for peer messaging and file transfer. No IAM installation is needed. Always let the installer fetch and verify NATS Server and the NATS CLI and provision nats-py. Never ask the user to choose a role, download packages, place binaries or edit PATH. Check both tools in the installation report.
 
 1. Use a trusted source checkout or clone https://github.com/wellcomez/agent-comm.git into a fresh temporary directory. Check SKILL.md, comm.py, tools/install.py and vendor. Use Python 3.11+. Do not run setup.sh, start.sh or comm.py init.
 2. Default to existing local hosts. Preview with `python3 tools/install.py --dry-run`, then run without --dry-run. Respect any requested --host list, e.g. codex,claude. For project-only deployment use `python3 tools/deploy.py --target <absolute-project-path> --only <selected-hosts>` instead. Use --no-native for a pointer-only project. Preserve conflicting entries.

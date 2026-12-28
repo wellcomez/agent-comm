@@ -16,7 +16,7 @@ class InstalledChat(unittest.TestCase):
         cls.addClassCleanup(system.System.doClassCleanups)
         cls.home = system.System.path / "client-home"
         cls.home.mkdir()
-        cls.env = {k: v for k, v in os.environ.items() if not k.startswith("AC_") and k != "PYTHONPATH"}
+        cls.env = {k: v for k, v in os.environ.items() if (not k.startswith("AC_") or k == "AC_NATS_ARCHIVES") and k != "PYTHONPATH"}
         cls.env.update(HOME=str(cls.home), USERPROFILE=str(cls.home))
         tools = system.ROOT / "tools"
         subprocess.run([sys.executable, tools / "install.py", "--host", "codex,claude"],

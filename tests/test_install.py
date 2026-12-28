@@ -1,4 +1,4 @@
-"""Offline tests using an isolated home and no IAM checkout."""
+"""Isolated home tests. Set AC_NATS_ARCHIVES to run offline."""
 import json
 import os
 from pathlib import Path
@@ -15,7 +15,7 @@ class Installation(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix="agent comm ")
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith("AC_")}
+        self.env = {k: v for k, v in os.environ.items() if (not k.startswith("AC_") or k == "AC_NATS_ARCHIVES")}
         self.env.update(HOME=str(self.home), USERPROFILE=str(self.home))
         self.root = self.home / ".agent-comm"
         self.project = self.home / "project"
@@ -32,8 +32,24 @@ class Installation(unittest.TestCase):
         args = ["--host", "codex,claude"]
         self.call("install", *args, "--dry-run")
         self.assertFalse(self.root.exists())
-        self.call("install", *args)
-        self.call("install", *args)
+        first = json.loads(self.call("install", *args))
+        second = json.loads(self.call("install", *args))
+        for name in ("nats", "nats-server"):
+            self.assertEqual(first["nats"][name]["state"], "installed")
+            self.assertEqual(second["nats"][name]["state"], "ready")
+            self.assertTrue(Path(first["nats"][name]["path"]).is_file())
+        self.assertTrue((self.root / "client/start.sh").is_file())
+        locator = self.root / "client/tools/nats_tools.py"
+        cli = subprocess.check_output([sys.executable, locator, "--cli", "--version"],
+                                      env=self.env, cwd=self.project, text=True)
+        self.assertIn(first["nats"]["nats"]["version"], cli)
+        damaged = self.home / "damaged"
+        damaged.write_bytes(b"broken")
+        damaged.replace(second["nats"]["nats"]["path"])
+        self.assertFalse(json.loads(self.call("install", "--status"))["installed"])
+        repair = json.loads(self.call("install", *args))
+        self.assertEqual(repair["nats"]["nats"]["state"], "installed")
+        self.assertEqual(repair["nats"]["nats-server"]["state"], "ready")
         self.assertTrue((self.entry / "SKILL.md").is_file())
         self.assertFalse((self.root / "client/nats-server").exists())
         self.call("doctor", fail=True)
@@ -46,6 +62,7 @@ class Installation(unittest.TestCase):
         self.call("install", "--uninstall")
         self.assertTrue((self.root / "config.json").exists())
         self.assertEqual(state.read_bytes(), b"untouched")
+        self.assertFalse((self.root / "bin").exists())
         self.assertFalse(self.entry.is_symlink() or self.entry.exists())
 
     def test_project(self):
