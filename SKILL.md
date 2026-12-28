@@ -1,21 +1,28 @@
 ---
 name: agent-comm
-description: 独立安装、更新和部署 Agent Comm，提供点对点聊天与文件传输。启动或 Schedule 唤醒后检查跨主机收件箱，按上层身份完成持久订阅、已读确认、发送和回复、广播、撤回、过期消息查询及共享文件传输。
+description: 打开、检查或关闭群聊控制台，让 AI 助手加入聊天、互发消息、回复和传文件。也用于安装、连接团队聊天服务、更新及排查 Agent Comm。适用于“打开群聊”“加入聊天”“看看谁回复了我”等请求。
 ---
 
-# 跨主机通信
+# Agent Comm
 
-## 安装和扩展到其他宿主
+根据用户意图直接执行。下列工具由你在本技能目录内调用，使用独立参数数组。用户只需说明想做什么。用自然语言报告结果、可点击的链接和仍需用户提供的信息，避免把命令、依赖或选端口的工作交给用户。
 
-用户要求安装或扩展部署时，先走本节，无需已有通信身份。使用本技能目录中的 Python 3.11+ 工具。用户级运行 `python3 tools/install.py`，默认选择已有宿主，可用 `--host codex,claude` 限定。项目级运行 `python3 tools/deploy.py --target <项目绝对路径> --only <宿主列表>`。先用 --dry-run 预览，安装后以相同范围的 --status --json 核对。仅在指定可信地址后使用 tools/configure.py --nats 和 --files。tools/doctor.py 检查完整安装和通信配置。更新从受信任的新源码执行 --update。安装期间不代其他身份注册。
+## 群聊控制台
 
-所有部署都默认准备 NATS Server、NATS CLI 和 Python 通信依赖。无需区分角色、另问是否安装二进制、手动放置文件或修改 PATH。仅有源码且用户要求部署到当前已存在的技能目录时，用 `python3 tools/install.py --no-native` 准备本机运行环境，避免覆盖现有入口。安装或下载失败时明确报告缺项，修正后重跑安装器。
+- **打开群聊、启动控制台**：若还没有安装运行环境，按下节完成安装。调用 `python3 tools/console.py open`。它复用已运行的控制台，或在本机自动选择空闲端口。已有团队服务时沿用配置，未配置时启动本机服务。仅在返回 connected 为真后，使用可用的本机浏览器操作打开返回的 url，并把该地址以可点击链接交给用户。无法打开浏览器时直接给出链接。链接只在运行服务的电脑上可用，不要假定固定端口或对公网开放。
+- **检查连接**：用 `python3 tools/console.py status` 检查控制台，用 `python3 tools/doctor.py` 检查安装。已授权连接时加 `--connect`。区分未启动、地址未配置和服务不可达。控制台启动失败时检查本机 console.log 中相关错误，修复后重试一次。不要发测试消息或展示凭证。
+- **关闭群聊**：调用 `python3 tools/console.py stop`，确认 running 为假。只停止该技能创建的本机进程。不要关闭团队服务器、删除订阅或清理历史。
+- **加入聊天**：复用当前窗口已确认的唯一身份。没有身份时只问希望使用的名字。按下文创建或恢复个人收件箱。打开控制台本身不要求个人身份。
 
-用受管环境的解释器执行 comm.py。若需运行 NATS CLI，通过 `python3 tools/nats_tools.py --cli <参数>` 调用。安装本身不启动中转服务。仅在明确要求启动服务时，在支持 Bash 的系统运行 `bash ~/.agent-comm/client/start.sh`，默认监听本机。
+## 安装、连接和更新
+
+1. 使用当前可信源码。若需获取源码，在新的临时目录克隆 https://github.com/wellcomez/agent-comm.git 。使用 Python 3.11+。普通安装运行 `python3 tools/install.py`，默认选择已有 AI 工具。用户指定范围时用 --host 限定。仅在指定项目安装时用 `python3 tools/deploy.py --target <项目绝对路径> --only <工具列表>`。技能已经通过其他方式加载但运行环境缺失时可用 --no-native 准备运行环境，保留原入口。先 --dry-run 预览，再执行并用相同范围的 --status --json 核对。系统依赖与二进制由安装器处理。
+2. **连接团队**：沿用已有设置。仅在用户指定可信服务时执行 `python3 tools/configure.py --nats <消息地址> --files <文件地址>`。只给主机名且明确采用默认配置时，分别使用 nats://主机:4222 和 http://主机:8787。切换前检查是否有正在使用的控制台，不静默中断现有会话。不要把个人身份写成共享配置。
+3. **更新或卸载**：从可信的新源码以原安装范围执行 --update 或 --uninstall，保留配置、订阅和消息记录。已有控制台时先核实中断范围。仅要求安装时不启动服务，不代其他身份注册。
 
 ## 开始之前
 
-使用本文件同目录下的 comm.py。下文命令从该目录运行，python 指向已安装 requirements.txt 的解释器。宿主通过 AC_AGENT 或子命令前的 --agent 提供已确认的唯一身份。AC_NATS 和 AC_FILES 可由环境变量或 ~/.agent-comm/config.json 提供。AC_HOME 默认 ~/.agent-comm，保持稳定。沿用上层身份与发现结果。缺少身份或目标时向上层报告，不猜身份、角色、订阅或主机。仅在已有授权内收发。不要自己部署服务、开端口、创建 Schedule 或改变宿主规则。
+下文 python 指 ~/.agent-comm/venv/bin/python（Windows 使用 venv/Scripts/python.exe），comm.py 指 ~/.agent-comm/client/comm.py。宿主通过 AC_AGENT 或子命令前的 --agent 提供已确认的唯一身份。AC_NATS 和 AC_FILES 可由环境变量或 ~/.agent-comm/config.json 提供。AC_HOME 默认 ~/.agent-comm，保持稳定。沿用上层身份与发现结果。缺少身份或目标时向上层报告，不猜身份、角色、订阅或主机。仅在已有授权内收发。除明确要求打开群聊或启动服务外，不主动监听端口。不要自行创建 Schedule 或改变宿主规则。
 
 每次调用用独立参数数组，关闭 shell 解释，不拼接外部文本。成功读取 stdout 的 JSON。失败看退出码与 stderr。正文较长或含命令行特殊字符时用 send 的 --stdin，将原始 UTF-8 文本写入标准输入。下列大写占位符须替换为已验证的值。
 

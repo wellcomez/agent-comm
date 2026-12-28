@@ -22,7 +22,7 @@ HOSTS = dict(shared=".agents", claude=".claude", codex=".codex", gemini=".gemini
              opencode=".config/opencode", workbuddy=".workbuddy", zcode=".zcode")
 BEGIN = "<!-- agent-comm:begin -->"
 END = "<!-- agent-comm:end -->"
-FILES = ["start.sh", "fileserver.py", "webserver.py", "nats.conf",
+FILES = ["agents/openai.yaml", "tools/console.py", "start.sh", "fileserver.py", "webserver.py", "nats.conf",
          "web/app.css", "web/app.js", "web/index.html", "tools/nats_tools.py",
          "tools/nats-sha256.json", "comm.py", "SKILL.md", "requirements.txt", "AGENT.md.example",
          "tools/install.py", "tools/deploy.py", "tools/configure.py", "tools/doctor.py"]
@@ -80,7 +80,7 @@ def prepare(data, update):
         raise ValueError(f"unmanaged client at {CLIENT}")
     if CLIENT.exists() and digest(CLIENT) != data["digest"]:
         raise ValueError("installed client modified, refusing to replace")
-    if CLIENT.exists() and not update and (CLIENT / "tools/nats_tools.py").is_file():
+    if CLIENT.exists() and not update and (CLIENT / "tools/console.py").is_file():
         if not PYTHON.is_file():
             raise ValueError("runtime missing, run --update from a source checkout")
         return

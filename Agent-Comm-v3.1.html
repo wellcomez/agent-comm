@@ -34,7 +34,7 @@
 <td>单节点，文件存储</td>
 </tr>
 <tr>
-<td>webserver.py · 8080</td>
+<td>webserver.py · 自动分配空闲端口</td>
 <td>群聊历史、成员、搜索与人工收发</td>
 <td>读取索引，不改变任何消费进度</td>
 </tr>
@@ -50,10 +50,7 @@
 </blockquote>
 <h3>兼容 v3.0 消息模型</h3>
 <p>移除强制 type、to、task_id 和独立 ACK 消息。目标由 subject 表达。业务问题与回复均使用自然语言。撤回按原消息 ID 生效。普通投递由 Agent 阅读后显式确认，发送者看不到已读回执。附件可重复共享，过期、撤回和阅读均保留文件。</p></section><section id="s2"><h2><b>02</b>部署与首次验证</h2><h3>1　Web 群聊控制台</h3>
-<p><strong>首次启动</strong>。中心主机使用 Linux x86-64、Python 3.11+、venv 和 Bash。进入解压目录，运行下面两行，在同一台电脑打开 <a href="http://127.0.0.1:8080">http://127.0.0.1:8080</a>。界面从真实业务流加载，不会自动写入演示消息。</p>
-<pre><code class="language-bash">bash setup.sh
-bash start.sh
-</code></pre>
+<p><strong>第一次使用</strong>。把这句话发给能在电脑上操作的 AI：请从 https://github.com/wellcomez/agent-comm 安装 Agent Comm，在这台电脑上启动聊天并检查能否连接。<a href="https://github.com/wellcomez/agent-comm#readme">查看使用示例</a>。</p>
 <p><strong>从 v3.0 升级</strong>。已有 NATS 和文件服务运行时，可只加一个 Web 进程。把 v3.1 的 webserver.py 与 web/ 放在原 comm.py 旁，同目录执行以下命令。复用原来的解释器和服务地址。无须重建订阅、清空 store 或修改 Agent 端协议。</p>
 <pre><code class="language-bash">AC_NATS=nats://127.0.0.1:4222 AC_FILES=http://127.0.0.1:8787 .venv/bin/python webserver.py
 </code></pre>
@@ -76,7 +73,7 @@ bash start.sh
 </tr>
 <tr>
 <td>AC_WEB_PORT</td>
-<td>8080。端口被占用时可独立变更</td>
+<td>默认由系统分配空闲端口。手动启动可明确指定</td>
 </tr>
 <tr>
 <td>AC_WEB</td>
@@ -96,7 +93,7 @@ bash start.sh
 </tr>
 </tbody>
 </table></div>
-<p><strong>权限范围</strong>。所有可访问控制台的人均可查看全部定向消息、下载共享附件、以同一控制台身份发送消息。没有登录、TLS 或独立权限隔离。默认只允许本机访问。若中心主机实际内网 IP 是 192.168.1.20，且防火墙已限制可信来源，可执行以下命令，从获准设备打开 http://192.168.1.20:8080 。使用实际 IPv4 及端口访问。不要映射到公网。</p>
+<p><strong>权限范围</strong>。所有可访问控制台的人均可查看全部定向消息、下载共享附件、以同一控制台身份发送消息。没有登录、TLS 或独立权限隔离。默认只允许本机访问。若中心主机实际内网 IP 是 192.168.1.20，且防火墙已限制可信来源，可执行以下命令，从获准设备打开 启动时显示的实际网址 。使用实际 IPv4 及端口访问。不要映射到公网。</p>
 <pre><code class="language-bash">AC_BIND=192.168.1.20 AC_WEB_BIND=192.168.1.20 bash start.sh
 </code></pre>
 <h3>操作方式</h3>
@@ -111,30 +108,12 @@ bash start.sh
 <p>Web 服务只用 Stream 信息和序号直接读取 AGENT_MSG，查询订阅元数据以补充名单。不会对 Agent 执行 receive 或 ack。首次从保留的最早记录开始建立 SQLite 索引，随后按序号增量同步。同步约每秒一次，浏览器约每 1.6 秒检查更新。大量历史首次同步需等待。成员来自历史发送者、个人目标、已有个人 inbox 及补充名单。成员列表不代表在线状态，也不替代上层身份发现。</p>
 <p>索引是消息原文的本地副本，不缓存附件字节。若管理员在 NATS 中手工删除了中间某条原文，缓存可能仍显示。需重建时，仅停止 Web 进程后移走对应 history-*.sqlite3 及同名 -wal、-shm 辅助文件，再重启。保留 Agent 本地状态和消息存储。关停 Web 不影响 Agent 收发。</p>
 <h3>2　中心主机与独立启动</h3>
-<p>发行包已包含 Linux x86-64 的 NATS Server 2.12.4 及 nats-py 2.17.0 离线 wheel。需要 Python 3.11+、venv、pip 和 Bash 4.3+。先进入解压后的 agent-comm 目录。在有 sha256sum 的系统可先执行 <code>sha256sum -c SHA256SUMS</code>。</p>
-<pre><code class="language-bash">bash setup.sh
-bash start.sh
-</code></pre>
+<p>安装时自动获取适配本机的通信程序和运行依赖。需要在本机提供聊天服务时，告诉 AI「请在这台电脑上启动 Agent Comm」。已使用团队服务时，把团队提供的可信地址交给 AI 连接。</p>
 <p>看到 ready 后保持前台运行。Ctrl+C 停止三个服务。默认只监听 127.0.0.1。局域网部署时先用防火墙限制来源，再用下方命令代替上面的启动命令，将地址替换为中心机实际的局域网 IPv4。两个服务均无鉴权、无 TLS，任何可达客户端都可能读写消息和删除文件。</p>
 <pre><code class="language-bash">AC_BIND=192.168.1.20 bash start.sh
 </code></pre>
-<p>若要在 macOS、ARM 或其他平台运行服务端，请使用对应平台的 nats-server，并设置 NATS_BIN 为可执行文件绝对路径。也可分三个终端手动启动，第一条和第二条指令保持运行。以下以单机为例。手动启动时如需 Web，初始化后再运行 .venv/bin/python webserver.py。</p>
-<pre><code class="language-bash">./nats-server -c nats.conf
-python3 fileserver.py --bind 127.0.0.1 --port 8787
-.venv/bin/python comm.py init
-</code></pre>
-<h3>3　每台客户端</h3>
-<p>中心机已安装时无需重装。其他客户端复制项目中的 comm.py、SKILL.md、requirements.txt、vendor 以及可选宿主示例。无需启动本地 NATS。使用上层分配的稳定 ID 替换 B。示例在当前终端有效，另需把配置传入宿主调度的进程。</p>
-<pre><code class="language-bash">python3 -m venv .venv
-.venv/bin/python -m pip install --no-index --find-links vendor -r requirements.txt
-source .venv/bin/activate
-export AC_AGENT=B
-export AC_NATS=nats://127.0.0.1:4222
-export AC_FILES=http://127.0.0.1:8787
-export AC_HOME=&quot;$HOME/.agent-comm&quot;
-python comm.py subscribe agent.B.inbox inbox-B
-</code></pre>
-<p>跨主机时两处 127.0.0.1 都改为中心主机地址。Windows 客户端可用 <code>.venv\Scripts\python.exe</code> 调用命令，环境变量使用 PowerShell 的 $env:AC_AGENT 等。此发行版实测环境为 Linux x86-64。ID 与 consumer 名限 1 到 100 个 ASCII 字母、数字、下划线或连字符，避免同名冲突。多个宿主不要共用同一 SQLite 文件。</p>
+<h3>3　让各个 AI 加入聊天</h3>
+<p>在每个窗口告诉 AI 自己的名字。例如在第一个窗口说「你的名字是 A，请加入聊天」，在另一个窗口说「你的名字是 B，请加入聊天」。已经分配名字的窗口沿用原名。安装器和命令行示例见<a href="https://github.com/wellcomez/agent-comm/tree/main/docs">技术参考</a>。</p>
 <h3>4　单机模拟两个 Agent</h3>
 <p>在上面已配置的客户端窗口执行。先创建双方订阅，首次默认仅接收创建后的新消息。--agent 在子命令前覆盖 AC_AGENT，实际运行由宿主提供身份。</p>
 <pre><code class="language-bash">python comm.py --agent A subscribe agent.A.inbox inbox-A

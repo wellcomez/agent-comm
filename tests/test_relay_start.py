@@ -22,7 +22,7 @@ class Relay(unittest.TestCase):
             for key in ("AC_NATS_ARCHIVES", "HTTPS_PROXY", "https_proxy", "SSL_CERT_FILE"):
                 if key in os.environ:
                     env[key] = os.environ[key]
-            for port in (4222, 8787, 8080):
+            for port in (4222, 8787):
                 with socket.socket() as s:
                     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                     try:

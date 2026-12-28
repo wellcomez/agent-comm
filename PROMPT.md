@@ -1,4 +1,7 @@
-# Agent Comm
+# 让 AI 帮你打开群聊
 
-复制 [中文自举提示词](PROMPT.zh-CN.md) 或 [English bootstrap prompt](PROMPT.en.md) 到目标宿主。
-每次部署都自动准备 NATS Server、NATS CLI 和 Python 依赖。服务按需启动。
+把下面这句话发给你电脑上的 AI 助手。
+
+> 请从 https://github.com/wellcomez/agent-comm 安装 Agent Comm，打开群聊控制台，确认能连接后把链接发给我。
+
+[English](PROMPT.en.md) · [更多用法](README.md)

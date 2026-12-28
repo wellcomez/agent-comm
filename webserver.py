@@ -446,12 +446,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--bind", default=os.getenv("AC_WEB_BIND", "127.0.0.1"))
     parser.add_argument(
-        "--port", type=int, default=int(os.getenv("AC_WEB_PORT", "8080"))
+        "--port", type=int, default=int(os.getenv("AC_WEB_PORT", "0"))
     )
     a = parser.parse_args()
     os.umask(0o077)
     initialize()
     with ThreadingHTTPServer((a.bind, a.port), Handler) as server:
         threading.Thread(target=lambda: asyncio.run(mirror()), daemon=True).start()
-        print(f"Web: http://{a.bind}:{a.port}", flush=True)
+        print(f"Web: http://{a.bind}:{server.server_port}", flush=True)
         server.serve_forever()

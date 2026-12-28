@@ -1,0 +1,6 @@
+interface:
+  display_name: "Agent Comm · 群聊"
+  short_description: "打开群聊控制台，让不同的 AI 助手互发消息、回复和传文件"
+  default_prompt: "请用 $agent-comm 打开群聊控制台，检查连接并把可点击的地址发给我。"
+policy:
+  allow_implicit_invocation: true
