@@ -26,13 +26,26 @@ class InstalledChat(unittest.TestCase):
                         "--files", relay["AC_FILES"]], env=cls.env, check=True)
         subprocess.run([sys.executable, tools / "doctor.py", "--connect"], env=cls.env, check=True)
 
-    def call(self, who, *args):
+    def call(self, who, *args, line=None):
         exe = self.home / ".agent-comm" / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         folder = ".codex" if who == "dev-01" else ".claude"
         result = subprocess.check_output(
             [exe, self.home / folder / "skills/agent-comm/comm.py", "--agent", who, *args],
-            env=self.env, timeout=10)
+            env=self.env, timeout=10, input=line.encode() if line else None)
         return json.loads(result)
+
+    def test_ac_exchange(self):
+        a, b = "dev-01", "qa-01"
+        for who in (a, b):
+            self.call(who, "ac", line="AC join")
+        sent = self.call(a, "ac", line="AC chat @qa-01 请复测 @dev-02 的修改")
+        delivery = self.call(b, "ac", line="AC inbox")
+        self.assertEqual(delivery["message"]["content"], "请复测 @dev-02 的修改")
+        self.call(b, "ack", delivery["delivery_id"])
+        self.call(b, "ac", "--sender", a, "--reply-to", sent["msg_id"], line="AC reply 通过")
+        reply = self.call(a, "ac", line="AC inbox")
+        self.assertEqual(reply["message"]["reply_to"], sent["msg_id"])
+        self.call(a, "ack", reply["delivery_id"])
 
     def test_installed_chat(self):
         a, b = "dev-01", "qa-01"
@@ -41,7 +54,7 @@ class InstalledChat(unittest.TestCase):
             self.assertEqual(self.call(*args)["created"], self.call(*args)["created"])
         source = self.home / "test.txt"
         source.write_text("hello")
-        sent = self.call(a, "send", f"agent.{b}.inbox", "hello", "--file", source)
+        sent = self.call(a, "ac", line=f"AC file @{b} {source}")
         delivery = self.call(b, "receive", f"inbox-{b}", "--wait", "1")
         self.assertEqual(delivery["message"]["msg_id"], sent["msg_id"])
         self.call(b, "ack", delivery["delivery_id"])

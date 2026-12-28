@@ -554,10 +554,48 @@ async def run(a):
             db.close()
 
 
+def ac_request(parser, args, text):
+    """Translate one user-authored chat line. Never parse the body as options."""
+    match = re.fullmatch(r"[ \t]*[Aa][Cc][ \t]+([a-zA-Z]+)(?:[ \t]+(.*))?", text.rstrip("\r\n"), re.S)
+    require(match, "expected AC <action>")
+    action, rest = match[1].lower(), match[2] or ""
+    agent = valid(args.agent)
+    prefix = ["--agent=" + agent]
+    if action in ("join", "inbox"):
+        require(not rest.strip(), "expected AC join or AC inbox")
+        inbox = valid(args.consumer or "inbox-" + agent)
+        if action == "join":
+            return parser.parse_args(prefix + ["subscribe", f"agent.{agent}.inbox", inbox])
+        return parser.parse_args(prefix + ["receive", inbox, "--wait", "1"])
+    if action == "reply":
+        require(args.sender and args.reply_to and rest.strip(), "select one received message to reply to")
+        peer, body = valid(args.sender), rest
+    else:
+        require(action in ("chat", "file"), "unknown message action, use AC help")
+        target = re.fullmatch(r"@([A-Za-z0-9_-]{1,100})[ \t]+(.+)", rest, re.S)
+        require(target and target[2].strip(), "expected @recipient and message or file")
+        peer, body = target.groups()
+    request = parser.parse_args(prefix + ["send", f"agent.{peer}.inbox"])
+    if action == "file":
+        require("\n" not in body and "\r" not in body, "one file per request")
+        require(Path(body).is_file(), "file not found")
+        request.file = [body]
+        request.content = Path(body).name
+    else:
+        request.content = body
+        if action == "reply":
+            request.reply_to = valid(args.reply_to)
+    return request
+
+
 def cli():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--agent", default=os.getenv("AC_AGENT"))
     sub = p.add_subparsers(dest="cmd", required=True)
+    ac = sub.add_parser("ac", help="read one Agent Comm chat instruction from stdin")
+    ac.add_argument("--consumer")
+    ac.add_argument("--sender")
+    ac.add_argument("--reply-to")
     for name in ["init", "subs", "outbox"]:
         sub.add_parser(name)
     for name, key in [
@@ -604,7 +642,10 @@ def cli():
         t.add_argument(
             "--limit", type=int, default=50, choices=range(1, 501), metavar="1..500"
         )
-    return p.parse_args()
+    args = p.parse_args()
+    if args.cmd == "ac":
+        return ac_request(p, args, sys.stdin.buffer.read().decode("utf-8"))
+    return args
 
 
 if __name__ == "__main__":
