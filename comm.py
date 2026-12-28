@@ -22,8 +22,13 @@ from nats.js import api, errors
 STREAM = "AGENT_MSG"
 EVENTS = "FAIL_EVENTS"
 BUCKET = "AGENT_STATE"
-URL = os.getenv("AC_NATS", "nats://127.0.0.1:4222")
-HTTP = os.getenv("AC_FILES", "http://127.0.0.1:8787")
+# Per-process overrides win. Personal state and identity stay out of the shared config.
+_config_path = Path.home() / ".agent-comm" / "config.json"
+_config = {}
+if _config_path.is_file() and not (os.getenv("AC_NATS") and os.getenv("AC_FILES")):
+    _config = json.loads(_config_path.read_text(encoding="utf-8"))
+URL = os.getenv("AC_NATS", _config.get("AC_NATS", "nats://127.0.0.1:4222"))
+HTTP = os.getenv("AC_FILES", _config.get("AC_FILES", "http://127.0.0.1:8787"))
 HOME = Path(os.getenv("AC_HOME", str(Path.home() / ".agent-comm"))).expanduser()
 ID = r"[A-Za-z0-9_-]{1,100}"
 FILE = r"f-[a-f0-9]{32}"

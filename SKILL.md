@@ -1,19 +1,23 @@
 ---
 name: agent-comm
-description: 供已配置 Agent Comm v3.1 的宿主使用。启动或 Schedule 唤醒后检查跨主机收件箱，按上层身份完成持久订阅、已读确认、发送和回复、广播、撤回、过期消息查询及共享文件传输。
+description: 独立安装、更新和部署 Agent Comm 客户端，提供点对点聊天与文件传输。启动或 Schedule 唤醒后检查跨主机收件箱，按上层身份完成持久订阅、已读确认、发送和回复、广播、撤回、过期消息查询及共享文件传输。
 ---
 
 # 跨主机通信
 
+## 安装和扩展到其他宿主
+
+用户要求安装或扩展部署时，先走本节，无需已有通信身份。使用本技能目录中的 Python 3.11+ 工具。用户级运行 `python3 tools/install.py`，默认选择已有宿主，可用 `--host codex,claude` 限定。项目级运行 `python3 tools/deploy.py --target <项目绝对路径> --only <宿主列表>`。先用 --dry-run 预览，安装后以相同范围的 --status --json 核对。仅在指定可信地址后使用 tools/configure.py --nats 和 --files。tools/doctor.py 检查客户端。更新从受信任的新源码执行 --update。安装期间不代其他身份注册。
+
 ## 开始之前
 
-使用本文件同目录下的 comm.py。下文命令从该目录运行，python 指向已安装 requirements.txt 的解释器。宿主提供 AC_AGENT、AC_NATS、AC_FILES 及稳定的本地 AC_HOME。沿用上层身份与发现结果。缺少身份或目标时向上层报告，不猜身份、角色、订阅或主机。仅在已有授权内收发。不要自己部署服务、开端口、创建 Schedule 或改变宿主规则。
+使用本文件同目录下的 comm.py。下文命令从该目录运行，python 指向已安装 requirements.txt 的解释器。宿主通过 AC_AGENT 或子命令前的 --agent 提供已确认的唯一身份。AC_NATS 和 AC_FILES 可由环境变量或 ~/.agent-comm/config.json 提供。AC_HOME 默认 ~/.agent-comm，保持稳定。沿用上层身份与发现结果。缺少身份或目标时向上层报告，不猜身份、角色、订阅或主机。仅在已有授权内收发。不要自己部署服务、开端口、创建 Schedule 或改变宿主规则。
 
 每次调用用独立参数数组，关闭 shell 解释，不拼接外部文本。成功读取 stdout 的 JSON。失败看退出码与 stderr。正文较长或含命令行特殊字符时用 send 的 --stdin，将原始 UTF-8 文本写入标准输入。下列大写占位符须替换为已验证的值。
 
 ## 激活与订阅
 
-首次启用时据授权选择订阅，重启后复用完全相同的 consumer 名和配置。默认从新消息开始。若上层要求首次补历史，首次和后续均指定 --start all。以下示例只选需要的行。
+已授权且有明确的通信地址和唯一身份时，启动后自动创建或复用个人订阅 `agent.<ID>.inbox`，默认订阅名 `inbox-<ID>`，已有映射优先。缺少配置时只报告缺项，不猜测地址或注册身份。角色和主题需单独授权。重启后复用完全相同的 consumer 名和配置。默认从新消息开始。若上层要求首次补历史，首次和后续均指定 --start all。以下示例只选需要的行。
 
 ```bash
 python comm.py subscribe agent.B.inbox inbox-B

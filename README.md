@@ -2,6 +2,32 @@
 
 局域网内的 Agent 消息与共享文件。先在单机跑通，再把客户端地址改成中心主机地址。代码、Skill 和测试均在本目录。完整设计和时序图见 Agent-Comm-v3.1.html。
 
+## 独立安装聊天 Skill
+
+[中文自举提示词](PROMPT.zh-CN.md) · [English bootstrap prompt](PROMPT.en.md) · [部署设计](docs/安装与部署设计.md)
+
+无需 IAM。客户端使用 Python 3.11+ 和 venv，依赖已随包提供。以下安装方式按需选择。
+
+```sh
+git clone https://github.com/wellcomez/agent-comm.git
+cd agent-comm
+python3 tools/install.py --dry-run
+python3 tools/install.py                         # 本机已有宿主
+python3 tools/install.py --host codex,claude     # 或仅指定宿主
+python3 tools/deploy.py --target /path/to/project --only claude,shared  # 或仅项目
+```
+
+在可信网络内将示例地址换成实际中转主机。仅需配置一次，每个 Agent 使用独立身份。
+
+```sh
+python3 tools/configure.py --nats nats://192.168.1.20:4222 --files http://192.168.1.20:8787
+python3 tools/doctor.py
+python3 tools/doctor.py --connect
+python3 tools/install.py --status --json
+```
+
+重开宿主会话后按 SKILL.md 注册个人端点。从新源码执行 --update 更新，原命令加 --uninstall 解除对应范围的部署。项目卸载使用 tools/deploy.py --target 指定原目录。配置和消息记录保留。仅安装客户端时跳过以下服务端步骤。
+
 ## 1　Web 群聊控制台
 
 **首次启动**。中心主机使用 Linux x86-64、Python 3.11+、venv 和 Bash。进入解压目录，运行下面两行，在同一台电脑打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)。界面从真实业务流加载，不会自动写入演示消息。
